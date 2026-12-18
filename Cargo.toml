@@ -7,6 +7,76 @@ description = """\
 Cross-platform desktop app that proxies Claude Code to NVIDIA NIM \
 with 40 RPM enforcement, provider settings, and live status and logs."""
 
+# cargo-deb metadata: builds the .deb with the same layout the rpm build
+# stages (binary, desktop entry, hicolor icons).
+[package.metadata.deb]
+maintainer = "KyuHyuk Lee <kyuhyuk@kyuhyuk.kr>"
+copyright = "2026, KyuHyuk Lee"
+extended-description = """\
+nim-claude runs a local Anthropic-compatible proxy that forwards Claude Code \
+requests to the NVIDIA NIM hosted tier, enforcing a 40 requests-per-minute \
+limit, and ships an eframe GUI with provider settings, live status, and logs."""
+depends = "$auto"
+section = "devel"
+priority = "optional"
+assets = [
+    [
+        "target/release/nim-claude",
+        "usr/bin/",
+        "755",
+    ],
+    [
+        "packaging/linux/nim-claude.desktop",
+        "usr/share/applications/",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude_16.png",
+        "usr/share/icons/hicolor/16x16/apps/nim-claude.png",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude_24.png",
+        "usr/share/icons/hicolor/24x24/apps/nim-claude.png",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude_32.png",
+        "usr/share/icons/hicolor/32x32/apps/nim-claude.png",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude_48.png",
+        "usr/share/icons/hicolor/48x48/apps/nim-claude.png",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude_64.png",
+        "usr/share/icons/hicolor/64x64/apps/nim-claude.png",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude_128.png",
+        "usr/share/icons/hicolor/128x128/apps/nim-claude.png",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude_256.png",
+        "usr/share/icons/hicolor/256x256/apps/nim-claude.png",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude_512.png",
+        "usr/share/icons/hicolor/512x512/apps/nim-claude.png",
+        "644",
+    ],
+    [
+        "packaging/linux/icons/nim-claude.svg",
+        "usr/share/icons/hicolor/scalable/apps/nim-claude.svg",
+        "644",
+    ],
+]
+
 [dependencies]
 axum = "0.8.9"
 eframe = "0.38.0"

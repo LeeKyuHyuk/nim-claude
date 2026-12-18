@@ -27,7 +27,7 @@ rustc-ice-*.txt
 __MACOSX/
 .AppleDouble
 .LSOverride
-Icon?
+Icon
 
 # Resource forks
 ._*

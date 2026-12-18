@@ -90,6 +90,77 @@ jobs:
           cp "target/${{ matrix.target }}/release/${{ matrix.binary }}" \
             "dist/nim-claude-${{ matrix.name }}/${{ matrix.binary }}"
 
+      - name: Build deb + rpm (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # cargo-deb builds the .deb from Cargo.toml metadata; the .rpm is
+          # produced from the same staged layout so both packages stay in
+          # sync. Version for rpm must not contain leading zeros sections.
+          cargo install cargo-deb --locked
+          cargo deb --target ${{ matrix.target }} --output \
+            "dist/nim-claude-${{ matrix.name }}/nim-claude.deb"
+          # Stage an rpm-compatible tree and build with rpm, if available.
+          RPM_ARCH="${{ contains(matrix.target, 'aarch64') && 'aarch64' || 'x86_64' }}"
+          STAGE="$(mktemp -d)/nim-claude-${{ matrix.name }}"
+          mkdir -p "$STAGE/usr/bin" "$STAGE/usr/share/applications" \
+            "$STAGE/usr/share/icons/hicolor/scalable/apps" \
+            "$STAGE/usr/share/doc/nim-claude"
+          for size in 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do
+            mkdir -p "$STAGE/usr/share/icons/hicolor/$size/apps"
+          done
+          cp "target/${{ matrix.target }}/release/nim-claude" "$STAGE/usr/bin/nim-claude"
+          cp packaging/linux/nim-claude.desktop "$STAGE/usr/share/applications/nim-claude.desktop"
+          for size in 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do
+            cp "packaging/linux/icons/nim-claude_${size%x*}.png" \
+              "$STAGE/usr/share/icons/hicolor/$size/apps/nim-claude.png"
+          done
+          cp packaging/linux/icons/nim-claude.svg \
+            "$STAGE/usr/share/icons/hicolor/scalable/apps/nim-claude.svg"
+          cp README.md LICENSE "$STAGE/usr/share/doc/nim-claude/" 2>/dev/null || true
+          # rpm needs a spec; generate a minimal one from package metadata.
+          RPM_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          cat > /tmp/nim-claude.spec <<SPEC
+          Name:           nim-claude
+          Version:        $RPM_VERSION
+          Release:        1%{?dist}
+          Summary:        Proxy Claude Code to NVIDIA NIM
+          License:        MIT
+          URL:            https://github.com/leekyuhyuk/nim-claude
+          AutoReqProv:    no
+
+          %description
+          Cross-platform desktop app that proxies Claude Code to NVIDIA NIM
+          with 40 RPM enforcement, provider settings, and live status and logs.
+
+          %files
+          /usr/bin/nim-claude
+          /usr/share/applications/nim-claude.desktop
+          /usr/share/icons/hicolor/*/apps/nim-claude.*
+          /usr/share/doc/nim-claude/*
+
+          %changelog
+          SPEC
+          if ! command -v rpmbuild >/dev/null 2>&1; then
+            echo "rpmbuild not available; installing"
+            sudo apt-get update -qq && sudo apt-get install -y -qq rpm
+          fi
+          # Copy the staged tree into a buildroot rpm can consume and build.
+          BUILDROOT="$(mktemp -d)"
+          cp -r "$STAGE" "$BUILDROOT/nim-claude-root"
+          rpmbuild -bb --target "$RPM_ARCH" \
+            --define "_rpmdir $(pwd)/dist/nim-claude-${{ matrix.name }}" \
+            --define "_topdir $(mktemp -d)" \
+            --buildroot "$BUILDROOT/nim-claude-root" \
+            /tmp/nim-claude.spec
+          # rpmbuild -bb writes dist/<name>/<arch>/nim-claude-*.rpm; flatten.
+          if [ -d "dist/nim-claude-${{ matrix.name }}/$RPM_ARCH" ]; then
+            mv "dist/nim-claude-${{ matrix.name }}/$RPM_ARCH"/*.rpm \
+              "dist/nim-claude-${{ matrix.name }}/"
+            rmdir "dist/nim-claude-${{ matrix.name }}/$RPM_ARCH"
+          fi
+          rm -rf "$BUILDROOT"
+
       - name: Install dmgbuild (pretty DMG layout)
         if: runner.os == 'macOS'
         run: pip3 install dmgbuild

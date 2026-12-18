@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=nim-claude
+GenericName=Claude Code Proxy
+Comment=Proxy Claude Code to NVIDIA NIM with 40 RPM enforcement
+Exec=nim-claude
+Icon=nim-claude
+Terminal=false
+Categories=Development;Network;
+Keywords=claude;proxy;nim;ai;
+StartupWMClass=nim-claude
