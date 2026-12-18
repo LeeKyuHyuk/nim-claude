@@ -7,6 +7,7 @@
 # Targets on a macOS host:
 #   macos-arm64/x64     aarch64/x86_64-apple-darwin (x64 is a cross-compile)
 #   macos-universal     aarch64 + x86_64, merged with lipo
+#   (every macOS target is also packaged as a drag-to-install nim-claude.dmg)
 #   windows-x64/arm64   *-pc-windows-gnu (mingw-w64 provides both linkers)
 #   linux-x64/arm64     musl targets (fully static, no glibc) via
 #                       cargo-zigbuild (zig) or cross (Docker)
@@ -17,6 +18,7 @@
 #   brew install mingw-w64              # Windows targets (both arches)
 #   brew install zig cargo-zigbuild     # Linux targets (preferred)
 #   # ...or: cargo install cross        # Linux targets (needs Docker running)
+#   pip3 install --user dmgbuild        # optional: prettier macOS DMG layout
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -49,6 +51,39 @@ copy_binary() { # copy_binary <src> <name> <binary-name>
   cp "$1" "$out/$3"
 }
 
+# Package a macOS binary as a drag-to-install DMG (app + Applications drop
+# link) in the given dist dir. dmgbuild writes the Finder view settings
+# (.DS_Store) directly — no GUI session needed; without it, fall back to a
+# plain hdiutil image. Returns non-zero if no DMG could be created.
+package_macos_dmg() { # package_macos_dmg <binary> <dist-dir>
+  local binary="$1" outdir="$2"
+  local appdir="nim-claude.app"
+  local dmg="$outdir/nim-claude.dmg"
+  rm -rf "$appdir" "$dmg"
+  mkdir -p "$appdir/Contents/MacOS"
+  cp packaging/macos/Info.plist "$appdir/Contents/Info.plist"
+  cp "$binary" "$appdir/Contents/MacOS/nim-claude"
+  local staging
+  staging="$(mktemp -d)"
+  cp -R "$appdir" "$staging/nim-claude.app"
+  if NIM_DMG_APP="$staging/nim-claude.app" \
+    NIM_DMG_BACKGROUND="$(pwd)/packaging/macos/dmg-background.png" \
+    python3 -m dmgbuild \
+      -s packaging/macos/dmgbuild-settings.py \
+      "nim-claude" "$dmg"; then
+    rm -rf "$appdir" "$staging"
+    return 0
+  fi
+  note "dmgbuild unavailable or failed; falling back to a plain hdiutil image"
+  ln -s /Applications "$staging/Applications"
+  if hdiutil create -volname "nim-claude" -srcfolder "$staging" -ov -format UDZO "$dmg"; then
+    rm -rf "$appdir" "$staging"
+    return 0
+  fi
+  rm -rf "$appdir" "$staging"
+  return 1
+}
+
 # --- macOS separate arches -----------------------------------------------------
 build_macos_target() { # build_macos_target <label> <rust-target>
   local label="$1" target="$2"
@@ -62,6 +97,10 @@ build_macos_target() { # build_macos_target <label> <rust-target>
     return
   fi
   copy_binary "target/$target/release/nim-claude" "nim-claude-macos-$label" "nim-claude"
+  if ! package_macos_dmg "target/$target/release/nim-claude" "$DIST/nim-claude-macos-$label"; then
+    record failed "macos-$label (dmg)"
+    return
+  fi
   record built "macos-$label"
 }
 
@@ -85,6 +124,10 @@ build_macos_universal() {
     target/x86_64-apple-darwin/release/nim-claude \
     -output "$DIST/nim-claude-macos-universal/nim-claude"; then
     record failed "macos-universal (lipo)"
+    return
+  fi
+  if ! package_macos_dmg "$DIST/nim-claude-macos-universal/nim-claude" "$DIST/nim-claude-macos-universal"; then
+    record failed "macos-universal (dmg)"
     return
   fi
   record built "macos-universal"

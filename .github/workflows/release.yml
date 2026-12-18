@@ -56,6 +56,7 @@ jobs:
             target: x86_64-apple-darwin
             binary: nim-claude
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60 # bounds a hung packaging step too
     steps:
       - uses: actions/checkout@v4
 
@@ -89,6 +90,33 @@ jobs:
           cp "target/${{ matrix.target }}/release/${{ matrix.binary }}" \
             "dist/nim-claude-${{ matrix.name }}/${{ matrix.binary }}"
 
+      - name: Install dmgbuild (pretty DMG layout)
+        if: runner.os == 'macOS'
+        run: pip3 install dmgbuild
+
+      - name: Package a drag-to-install DMG
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          rm -rf nim-claude.app dmg-staging
+          mkdir -p nim-claude.app/Contents/MacOS dmg-staging
+          cp packaging/macos/Info.plist nim-claude.app/Contents/Info.plist
+          cp "dist/nim-claude-${{ matrix.name }}/nim-claude" nim-claude.app/Contents/MacOS/nim-claude
+          cp -R nim-claude.app dmg-staging/nim-claude.app
+          if NIM_DMG_APP="$PWD/dmg-staging/nim-claude.app" \
+            NIM_DMG_BACKGROUND="$PWD/packaging/macos/dmg-background.png" \
+            python3 -m dmgbuild \
+              -s packaging/macos/dmgbuild-settings.py \
+              "nim-claude" "dist/nim-claude-${{ matrix.name }}/nim-claude.dmg"; then
+            echo "built with dmgbuild"
+          else
+            echo "dmgbuild failed; falling back to a plain hdiutil image"
+            ln -s /Applications dmg-staging/Applications
+            hdiutil create -volname "nim-claude" -srcfolder dmg-staging -ov -format UDZO \
+              "dist/nim-claude-${{ matrix.name }}/nim-claude.dmg"
+          fi
+          rm -rf nim-claude.app dmg-staging
+
       - uses: actions/upload-artifact@v4
         with:
           name: nim-claude-${{ matrix.name }}
@@ -97,6 +125,7 @@ jobs:
   macos-universal:
     name: macos-universal
     runs-on: macos-latest
+    timeout-minutes: 60 # bounds a hung packaging step too
     steps:
       - uses: actions/checkout@v4
 
@@ -122,6 +151,30 @@ jobs:
             target/x86_64-apple-darwin/release/nim-claude \
             -output dist/nim-claude-macos-universal/nim-claude
 
+      - name: Install dmgbuild (pretty DMG layout)
+        run: pip3 install dmgbuild
+
+      - name: Package a drag-to-install DMG (app + Applications shortcut)
+        run: |
+          rm -rf nim-claude.app dmg-staging
+          mkdir -p nim-claude.app/Contents/MacOS dmg-staging
+          cp packaging/macos/Info.plist nim-claude.app/Contents/Info.plist
+          cp dist/nim-claude-macos-universal/nim-claude nim-claude.app/Contents/MacOS/nim-claude
+          cp -R nim-claude.app dmg-staging/nim-claude.app
+          if NIM_DMG_APP="$PWD/dmg-staging/nim-claude.app" \
+            NIM_DMG_BACKGROUND="$PWD/packaging/macos/dmg-background.png" \
+            python3 -m dmgbuild \
+              -s packaging/macos/dmgbuild-settings.py \
+              "nim-claude" dist/nim-claude-macos-universal/nim-claude.dmg; then
+            echo "built with dmgbuild"
+          else
+            echo "dmgbuild failed; falling back to a plain hdiutil image"
+            ln -s /Applications dmg-staging/Applications
+            hdiutil create -volname "nim-claude" -srcfolder dmg-staging -ov -format UDZO \
+              dist/nim-claude-macos-universal/nim-claude.dmg
+          fi
+          rm -rf nim-claude.app dmg-staging
+
       - uses: actions/upload-artifact@v4
         with:
           name: nim-claude-macos-universal
@@ -132,6 +185,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, macos-universal]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -142,8 +196,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p release
-          find artifacts -type f \( -name 'nim-claude' -o -name 'nim-claude.exe' \) \
-            -exec cp {} release/ \;
+          # Assets are renamed per artifact (e.g. nim-claude-macos-arm64.dmg) —
+          # several artifacts would otherwise collide on nim-claude(.exe|.dmg).
+          for dir in artifacts/nim-claude-*/; do
+            suffix="${dir#artifacts/nim-claude-}"; suffix="${suffix%/}"
+            find "$dir" -type f \( -name 'nim-claude' -o -name 'nim-claude.exe' -o -name '*.dmg' \) -print0 |
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                *.exe) cp "$file" "release/nim-claude-$suffix.exe" ;;
+                *.dmg) cp "$file" "release/nim-claude-$suffix.dmg" ;;
+                *) cp "$file" "release/nim-claude-$suffix" ;;
+              esac
+            done
+          done
           ls -l release
           gh release create "$GITHUB_REF_NAME" release/* \
             --title "$GITHUB_REF_NAME" --generate-notes
