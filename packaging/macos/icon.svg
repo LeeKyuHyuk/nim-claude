@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2C3247"/>
+      <stop offset="1" stop-color="#14181F"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#F29A6E"/>
+      <stop offset="0.55" stop-color="#D96B3E"/>
+      <stop offset="1" stop-color="#B44E2C"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="232" fill="url(#tile)"/>
+  <g fill="url(#star)">
+    <path id="ray" d="M 500 130 Q 512 100 524 130 L 552 440 Q 512 424 472 440 Z"/>
+    <use href="#ray" transform="rotate(0 512 512)"/>
+    <use href="#ray" transform="rotate(45 512 512)"/>
+    <use href="#ray" transform="rotate(90 512 512)"/>
+    <use href="#ray" transform="rotate(135 512 512)"/>
+    <use href="#ray" transform="rotate(180 512 512)"/>
+    <use href="#ray" transform="rotate(225 512 512)"/>
+    <use href="#ray" transform="rotate(270 512 512)"/>
+    <use href="#ray" transform="rotate(315 512 512)"/>
+    <circle cx="512" cy="512" r="205"/>
+  </g>
+  <g stroke="#FAF8F6" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="m 430 446 66 66 -66 66"/>
+    <path d="M 552 578 h 84"/>
+  </g>
+</svg>
