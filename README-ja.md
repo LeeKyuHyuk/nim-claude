@@ -103,6 +103,7 @@ cargo test                                          # unit tests
 cargo test proxy::limiter                           # one module's tests
 cargo fmt --all                                     # format
 cargo clippy --all-targets -- -D warnings           # lint (warnings fail)
+./scripts/ci.sh                                    # fmt check, clippy, test, build (local CI)
 ```
 
 プロジェクト構造は意図的に小さく保たれています： `src/proxy/`にサーバー・翻訳・NIMクライアント・リミッター・共有状態、`src/app.rs`にegui GUI、`src/integrations.rs`にクライアント設定ファイルの書き込み、`src/config.rs`と`src/logging.rs`に永続化と上限付きログバッファがあります。コントリビューションは[CLAUDE.md](CLAUDE.md)のスキルルールに従ってください。
@@ -111,13 +112,13 @@ cargo clippy --all-targets -- -D warnings           # lint (warnings fail)
 
 リリースバイナリは自動的にビルドされます。`v*`タグをプッシュするか、[`.github/workflows/release.yml`](.github/workflows/release.yml)を手動実行すると、全ターゲットがビルドされGitHubリリースにバイナリが添付されます。
 
-| アーティファクト | ターゲット                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| `nim-claude`     | macOS arm64 · macOS x64 · macOS universal（Intel + Apple Silicon）                          |
-| `nim-claude.exe` | Windows x64 · Windows arm64                                                                 |
-| `nim-claude`     | Linux x64 · Linux arm64 — **完全スタティック**（musl）：glibc不要、すべてのディストロで実行 |
+| アーティファクト                                     | ターゲット                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `nim-claude-macos-arm64.dmg` · `-x64` · `-universal` | macOS arm64 · macOS x64 · macOS universal（Intel + Apple Silicon）                          |
+| `nim-claude-windows-x64.exe` · `-arm64.exe`          | Windows x64 · Windows arm64                                                                 |
+| `nim-claude-linux-x64` · `-arm64`                    | Linux x64 · Linux arm64 — **完全スタティック**（musl）：glibc不要、すべてのディストロで実行 |
 
-すべてのリリースバイナリはデバッグシンボルを削除した最適化ビルドです（[Cargo.toml](Cargo.toml)の`[profile.release]`）。同じターゲットをローカルでビルドするには`./scripts/build-all.sh`を実行してください — ターゲットごとの前提条件を確認し、ホストがビルドできないものはスキップします（macOSにはaarch64 mingwツールチェーンがないため、Windows arm64はCI専用です）。出力は`dist/`に生成されます。
+すべてのリリースバイナリはデバッグシンボルを削除した最適化ビルドです（[Cargo.toml](Cargo.toml)の`[profile.release]`）。すべてのmacOSアーティファクトはドラッグ＆ドロップでインストールできるDMG（開いてnim-claudeをApplicationsへドラッグ）で、WindowsビルドはコンソールウィンドウなしでGUIだけを起動します。同じターゲットをローカルでビルドするには`./scripts/build-all.sh`を実行してください — ターゲットごとの前提条件を確認し、ホストがビルドできないものはスキップします（macOSにはaarch64 mingwツールチェーンがないため、Windows arm64はCI専用です）。デフォルトでは以前のビルド成果物を消去してから（clean）開始し、`--no-clean`を付けるとビルドキャッシュを再利用します。出力は`dist/`に生成されます。
 
 ## License
 

@@ -31,7 +31,7 @@ cargo test state::tests::record_usage_accumulates_tokens_and_time   # a single t
 cargo fmt --all                                    # format (run before finishing)
 cargo clippy --all-targets -- -D warnings          # lint; warnings fail
 ./scripts/ci.sh                                    # full local CI: fmt check, clippy, test, build
-./scripts/build-all.sh                             # local release builds for all reachable targets → dist/ (per-target precondition checks; mirrors .github/workflows/release.yml)
+./scripts/build-all.sh                             # local release builds for all reachable targets → dist/ (cleans first, like make clean; --no-clean reuses the build cache)
 ```
 
 No new dependencies without explicit user approval. The dependency set is deliberately small (axum, eframe/egui, tokio, reqwest with rustls, serde/serde_json, log); notably there is **no `futures-util`** — streaming is buffered, not incremental (see Architecture).
@@ -40,7 +40,8 @@ No new dependencies without explicit user approval. The dependency set is delibe
 
 - **Release profile** (`Cargo.toml`): `strip = true`, `lto = true`, `codegen-units = 1` — every `--release` build (local and CI) produces symbol-free optimized binaries intended for GitHub releases.
 - **Release workflow** (`.github/workflows/release.yml`): on a `v*` tag (or manual dispatch) builds linux-x64/arm64 (musl targets via cargo-zigbuild → **fully static**, no glibc dependency), windows-x64/arm64 (MSVC), and macos arm64/x64 plus a universal binary (lipo), then attaches everything to a GitHub release.
-- **Local builds** (`scripts/build-all.sh`): mirrors the workflow's target set with per-target precondition checks — missing toolchains are skipped with install instructions, and the script exits non-zero only if nothing built. Known local limitation on macOS: Homebrew's mingw-w64 ships no aarch64 toolchain, so windows-arm64 is CI-only. Output goes to `dist/` (gitignored).
+- **Local builds** (`scripts/build-all.sh`): mirrors the workflow's target set with per-target precondition checks — missing toolchains are skipped with install instructions, and the script exits non-zero only if nothing built. It cleans first (`cargo clean` + `dist/` removed, like `make clean`) unless `--no-clean` is passed to reuse the build cache. Known local limitation on macOS: Homebrew's mingw-w64 ships no aarch64 toolchain, so windows-arm64 is CI-only. Output goes to `dist/` (gitignored).
+- **GUI-only launch**: `src/main.rs` sets `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`, so release builds open no console window next to the GUI on Windows (debug builds keep it for `cargo run` diagnostics). Every macOS artifact (arm64, x64, universal) additionally ships a drag-to-install `nim-claude.dmg` containing the `nim-claude.app` bundle (`Info.plist` lives in `packaging/macos/`; the release job renames assets per artifact, e.g. `nim-claude-macos-arm64.dmg`): `dmgbuild` (settings in `packaging/macos/dmgbuild-settings.py`, paths passed via `NIM_DMG_*` env vars) writes the Finder view settings directly — gradient background from `packaging/macos/dmg-background.png`, app icon and Applications drop link side by side — without needing a GUI session; a plain `hdiutil` image with an `/Applications` symlink is the fallback. Linux needs nothing: file-manager launches already open no terminal.
 
 ## nim-claude: Architecture
 

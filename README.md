@@ -103,6 +103,7 @@ cargo test                                          # unit tests
 cargo test proxy::limiter                           # one module's tests
 cargo fmt --all                                     # format
 cargo clippy --all-targets -- -D warnings           # lint (warnings fail)
+./scripts/ci.sh                                    # fmt check, clippy, test, build (local CI)
 ```
 
 The project structure is intentionally small: `src/proxy/` holds the server, translation, NIM client, limiter, and shared state; `src/app.rs` is the egui GUI; `src/integrations.rs` writes client config files; `src/config.rs` and `src/logging.rs` handle persistence and the bounded log buffer. Contributions should follow the skill rules in [CLAUDE.md](CLAUDE.md).
@@ -111,13 +112,13 @@ The project structure is intentionally small: `src/proxy/` holds the server, tra
 
 Release binaries are built automatically: pushing a `v*` tag (or running [`.github/workflows/release.yml`](.github/workflows/release.yml) manually) builds every target and attaches the binaries to a GitHub release.
 
-| Artifact         | Targets                                                                         |
-| ---------------- | ------------------------------------------------------------------------------- |
-| `nim-claude`     | macOS arm64 · macOS x64 · macOS universal (Intel + Apple Silicon)               |
-| `nim-claude.exe` | Windows x64 · Windows arm64                                                     |
-| `nim-claude`     | Linux x64 · Linux arm64 — **fully static** (musl): no glibc, runs on any distro |
+| Artifact                                             | Targets                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `nim-claude-macos-arm64.dmg` · `-x64` · `-universal` | macOS arm64 · macOS x64 · macOS universal (Intel + Apple Silicon)               |
+| `nim-claude-windows-x64.exe` · `-arm64.exe`          | Windows x64 · Windows arm64                                                     |
+| `nim-claude-linux-x64` · `-arm64`                    | Linux x64 · Linux arm64 — **fully static** (musl): no glibc, runs on any distro |
 
-All release binaries are optimized with debug symbols stripped (`[profile.release]` in [Cargo.toml](Cargo.toml)). To build the same set locally, run `./scripts/build-all.sh` — it checks the prerequisites of each target and skips what the host cannot build (Windows arm64 is CI-only, since macOS has no aarch64 mingw toolchain). Output lands in `dist/`.
+All release binaries are optimized with debug symbols stripped (`[profile.release]` in [Cargo.toml](Cargo.toml)). Every macOS artifact is a drag-to-install DMG (open it and drag nim-claude into Applications), and Windows builds open the GUI only — no console window. To build the same set locally, run `./scripts/build-all.sh` — it checks the prerequisites of each target and skips what the host cannot build (Windows arm64 is CI-only, since macOS has no aarch64 mingw toolchain). It starts from a clean build (previous outputs are removed, like `make clean`); pass `--no-clean` to reuse the build cache. Output lands in `dist/`.
 
 ## License
 
