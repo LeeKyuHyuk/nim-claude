@@ -36,6 +36,12 @@ cargo clippy --all-targets -- -D warnings          # lint; warnings fail
 
 No new dependencies without explicit user approval. The dependency set is deliberately small (axum, eframe/egui, tokio, reqwest with rustls, serde/serde_json, log); notably there is **no `futures-util`** — streaming is buffered, not incremental (see Architecture).
 
+## nim-claude: Builds & Releases
+
+- **Release profile** (`Cargo.toml`): `strip = true`, `lto = true`, `codegen-units = 1` — every `--release` build (local and CI) produces symbol-free optimized binaries intended for GitHub releases.
+- **Release workflow** (`.github/workflows/release.yml`): on a `v*` tag (or manual dispatch) builds linux-x64/arm64 (musl targets via cargo-zigbuild → **fully static**, no glibc dependency), windows-x64/arm64 (MSVC), and macos arm64/x64 plus a universal binary (lipo), then attaches everything to a GitHub release.
+- **Local builds** (`scripts/build-all.sh`): mirrors the workflow's target set with per-target precondition checks — missing toolchains are skipped with install instructions, and the script exits non-zero only if nothing built. Known local limitation on macOS: Homebrew's mingw-w64 ships no aarch64 toolchain, so windows-arm64 is CI-only. Output goes to `dist/` (gitignored).
+
 ## nim-claude: Architecture
 
 A single binary with two halves sharing one tokio multi-thread runtime, created in `src/main.rs`:

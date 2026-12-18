@@ -107,6 +107,18 @@ cargo clippy --all-targets -- -D warnings           # lint (warnings fail)
 
 The project structure is intentionally small: `src/proxy/` holds the server, translation, NIM client, limiter, and shared state; `src/app.rs` is the egui GUI; `src/integrations.rs` writes client config files; `src/config.rs` and `src/logging.rs` handle persistence and the bounded log buffer. Contributions should follow the skill rules in [CLAUDE.md](CLAUDE.md).
 
+### Releases
+
+Release binaries are built automatically: pushing a `v*` tag (or running [`.github/workflows/release.yml`](.github/workflows/release.yml) manually) builds every target and attaches the binaries to a GitHub release.
+
+| Artifact         | Targets                                                                         |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `nim-claude`     | macOS arm64 · macOS x64 · macOS universal (Intel + Apple Silicon)               |
+| `nim-claude.exe` | Windows x64 · Windows arm64                                                     |
+| `nim-claude`     | Linux x64 · Linux arm64 — **fully static** (musl): no glibc, runs on any distro |
+
+All release binaries are optimized with debug symbols stripped (`[profile.release]` in [Cargo.toml](Cargo.toml)). To build the same set locally, run `./scripts/build-all.sh` — it checks the prerequisites of each target and skips what the host cannot build (Windows arm64 is CI-only, since macOS has no aarch64 mingw toolchain). Output lands in `dist/`.
+
 ## License
 
 [MIT](LICENSE)

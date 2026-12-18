@@ -107,6 +107,18 @@ cargo clippy --all-targets -- -D warnings           # lint (warnings fail)
 
 프로젝트 구조는 의도적으로 작게 유지됩니다: `src/proxy/`에 서버·번역·NIM 클라이언트·리미터·공유 상태가, `src/app.rs`에 egui GUI가, `src/integrations.rs`에 클라이언트 설정 파일 쓰기가, `src/config.rs`와 `src/logging.rs`에 영속화와 상한 로그 버퍼가 있습니다. 기여 시 [CLAUDE.md](CLAUDE.md)의 스킬 규칙을 따라주세요.
 
+### Releases
+
+릴리스 바이너리는 자동으로 빌드됩니다: `v*` 태그를 푸시하거나 [`.github/workflows/release.yml`](.github/workflows/release.yml)을 수동 실행하면 모든 타겟을 빌드해 GitHub 릴리스에 바이너리를 첨부합니다.
+
+| 아티팩트         | 타겟                                                                        |
+| ---------------- | --------------------------------------------------------------------------- |
+| `nim-claude`     | macOS arm64 · macOS x64 · macOS universal (Intel + Apple Silicon)           |
+| `nim-claude.exe` | Windows x64 · Windows arm64                                                 |
+| `nim-claude`     | Linux x64 · Linux arm64 — **완전 static** (musl): glibc 불필요, 모든 배포판 |
+
+모든 릴리스 바이너리는 디버그 심볼이 제거된 최적화 빌드입니다 ([Cargo.toml](Cargo.toml)의 `[profile.release]`). 동일한 타겟을 로컬에서 빌드하려면 `./scripts/build-all.sh`를 실행하세요 — 타겟별 전제조건을 점검하고 호스트가 빌드할 수 없는 것은 건너뜁니다 (macOS에는 aarch64 mingw 툴체인이 없어 Windows arm64는 CI 전용입니다). 결과물은 `dist/`에 생성됩니다.
+
 ## License
 
 [MIT](LICENSE)

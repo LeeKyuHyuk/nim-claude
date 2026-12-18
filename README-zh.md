@@ -107,6 +107,18 @@ cargo clippy --all-targets -- -D warnings           # lint (warnings fail)
 
 项目结构刻意保持精简： `src/proxy/` 包含服务器、翻译、NIM 客户端、限流器和共享状态；`src/app.rs` 是 egui GUI；`src/integrations.rs` 负责写入客户端配置文件；`src/config.rs` 和 `src/logging.rs` 处理持久化和有上限的日志缓冲。贡献请遵循 [CLAUDE.md](CLAUDE.md) 中的技能规则。
 
+### Releases
+
+发布二进制文件会自动构建：推送 `v*` 标签或手动运行 [`.github/workflows/release.yml`](.github/workflows/release.yml) 时，会构建所有目标并将二进制文件附加到 GitHub release。
+
+| 产物             | 目标                                                                             |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `nim-claude`     | macOS arm64 · macOS x64 · macOS universal（Intel + Apple Silicon）               |
+| `nim-claude.exe` | Windows x64 · Windows arm64                                                      |
+| `nim-claude`     | Linux x64 · Linux arm64 — **完全静态**（musl）：无需 glibc，可在任何发行版上运行 |
+
+所有发布二进制均为去除调试符号的优化构建（[Cargo.toml](Cargo.toml) 中的 `[profile.release]`）。要在本地构建相同的目标集，请运行 `./scripts/build-all.sh` — 它会检查每个目标的前提条件，并跳过主机无法构建的目标（macOS 没有 aarch64 mingw 工具链，因此 Windows arm64 仅限 CI）。输出位于 `dist/`。
+
 ## License
 
 [MIT](LICENSE)
