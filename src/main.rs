@@ -1,6 +1,11 @@
 //! nim-claude entry point: boots the tokio runtime, starts the proxy server
 //! in the background, then hands control to the eframe GUI.
 
+// Release builds must open the GUI only — no console window next to it on
+// Windows (the GUI's Logs tab is where output goes). Debug builds keep the
+// console so `cargo run` diagnostics stay visible.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod app;
 mod config;
 mod integrations;
