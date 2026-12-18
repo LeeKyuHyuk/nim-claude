@@ -19,19 +19,45 @@
 #   brew install zig cargo-zigbuild     # Linux targets (preferred)
 #   # ...or: cargo install cross        # Linux targets (needs Docker running)
 #   pip3 install --user dmgbuild        # optional: prettier macOS DMG layout
+#
+# Usage: ./scripts/build-all.sh [--no-clean]
+#   By default the build starts from scratch (cargo clean + dist/ removed),
+#   like `make clean`; --no-clean keeps the existing build cache.
 set -uo pipefail
+
+usage() {
+  printf 'Usage: %s [--no-clean]\n' "$0"
+  printf '  By default: clean previous outputs (cargo clean + dist/), then build.\n'
+  printf '  --no-clean  skip cleaning and reuse the existing build cache\n'
+}
+
+CLEAN=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-clean) CLEAN=0 ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      printf 'Unknown option: %s\n' "$arg" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
 
 cd "$(dirname "$0")/.."
 
 DIST="dist"
 mkdir -p "$DIST"
 
+note() { printf '\n==> %s\n' "$*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
 built=()
 skipped=()
 failed=()
-
-note() { printf '\n==> %s\n' "$*"; }
-have() { command -v "$1" >/dev/null 2>&1; }
 
 record() { # record <built|skipped|failed> <label>
   case "$1" in
@@ -40,6 +66,13 @@ record() { # record <built|skipped|failed> <label>
     failed) failed+=("$2") ;;
   esac
 }
+
+if [ "$CLEAN" -eq 1 ]; then
+  note "Cleaning previous build outputs (cargo clean + dist/) — pass --no-clean to skip"
+  cargo clean
+  rm -rf "$DIST"
+  mkdir -p "$DIST"
+fi
 
 install_target() { # install_target <rust-target>
   rustup target list --installed | grep -qx "$1" || rustup target add "$1"
