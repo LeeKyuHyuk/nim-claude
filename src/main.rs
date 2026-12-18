@@ -8,6 +8,7 @@
 
 mod app;
 mod config;
+mod icon_data;
 mod integrations;
 mod logging;
 mod proxy;
@@ -107,6 +108,19 @@ fn spawn_startup_check(
     });
 }
 
+/// Decode the generated pixel data into egui's icon format.
+///
+/// The 128x128 square ships as generated source (see `icon_data`), so no
+/// image decoder is pulled in just for the window icon. A malformed array
+/// is a build-time bug, not a runtime case, so the size math cannot fail.
+fn window_icon() -> egui::IconData {
+    egui::IconData {
+        width: icon_data::ICON_WIDTH,
+        height: icon_data::ICON_HEIGHT,
+        rgba: icon_data::ICON_RGBA.to_vec(),
+    }
+}
+
 /// Build and run the eframe window on the current thread.
 fn run_gui(
     state: Arc<AppState>,
@@ -116,7 +130,8 @@ fn run_gui(
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([860.0, 560.0])
-            .with_title("nim-claude"),
+            .with_title("nim-claude")
+            .with_icon(window_icon()),
         ..Default::default()
     };
     eframe::run_native(
