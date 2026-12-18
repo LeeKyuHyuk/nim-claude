@@ -1,84 +1,116 @@
-# Claude Code + NVIDIA NIM Free Tier — Project Template
+# nim-claude
 
-[ENGLISH](./README.md)
-| [한국어](./README-ko.md)
-| [中文版](./README-zh.md)
-| [日本語版](./README-ja.md)
+English | [한국어](README-ko.md) | [日本語](README-ja.md) | [简体中文](README-zh.md)
 
-A starter template for projects developed with [Claude Code](https://claude.com/claude-code) against the **NVIDIA NIM free hosted tier** (`https://integrate.api.nvidia.com/v1`).
-
-It ships with a `CLAUDE.md` containing the free tier's API constraints and data privacy rules, plus a `.claude/` configuration that **mechanically enforces** the two most important ones — endpoint blocking and rate limiting — via Claude Code hooks and permissions.
-
-## What's Included
+A cross-platform desktop app that lets [Claude Code](https://claude.com/claude-code) run on the **NVIDIA NIM free hosted tier** — a local Anthropic-compatible proxy with 40 RPM enforcement, provider settings, and a live monitoring GUI.
 
 ```
-├── CLAUDE.md                          # API constraints & privacy rules for the agent
-├── README*.md                         # Project docs (English / Korean / Chinese / Japanese)
-├── CONTRIBUTING.md                    # Template repo doc & maintenance rules
-├── LICENSE                            # MIT license
-└── .claude/
-    ├── settings.json                  # Permissions + hook wiring
-    └── hooks/
-        ├── block-nim-endpoint.sh      # Blocks direct requests to the NIM endpoint
-        └── rate-limit.sh              # Approximates the 40 RPM cap
+Claude Code ──Anthropic API──▶ nim-claude ──OpenAI API──▶ NVIDIA NIM
+                              (127.0.0.1:8090)
+                               ├─ translates Anthropic ⇄ OpenAI Chat Completions
+                               ├─ enforces the free tier's 40 RPM limit
+                               └─ GUI: Status · Provider · Integrations · Logs
 ```
+
+> [!WARNING]
+> **Privacy:** NVIDIA may use prompts and responses submitted through the NIM free tier to train or improve their models. Never route sensitive, corporate, or proprietary code or data through this proxy.
 
 ## Why
 
-The NVIDIA NIM free tier has two properties that matter when pairing with a coding agent:
+The NIM free tier speaks the OpenAI Chat Completions protocol and caps requests at 40 RPM — neither of which Claude Code speaks or respects on its own. nim-claude bridges both gaps with a single native binary:
 
-1. **Data privacy** — NVIDIA may use prompts and responses submitted through the free tier to train or improve their models. Sensitive, corporate, or proprietary code/data should never be sent to it.
-2. **Rate limiting** — max **40 requests per minute (RPM)**. 429 responses require exponential backoff.
+- **Protocol bridge** — exposes the Anthropic Messages API (`/v1/messages`) locally and translates to NIM's OpenAI-compatible endpoint, including tool calls, system prompts, and token counting.
+- **Rate-limit safety** — a sliding-window limiter queues requests so Claude Code's bursts never trip NIM's 429s. _Every_ NIM call passes through it: proxy traffic, model-list fetches, and connection probes alike.
+- **Visibility** — a GUI shows server status, request counters, RPM usage, token totals, average tok/s, and full logs, so you always know what reached the provider.
 
-Prompt-based rules alone are easy for an agent (or a human) to forget. This template enforces the critical rules in the harness itself, so they hold even when the agent misbehaves.
+## Features
 
-## How Enforcement Works
-
-| Rule                                                          | Mechanism                                                                        | Behavior                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No direct calls to the NIM endpoint                           | `PreToolUse` hook ([block-nim-endpoint.sh](.claude/hooks/block-nim-endpoint.sh)) | Bash commands that target `integrate.api.nvidia.com` in URL form (e.g. `curl https://...`, a `base_url` string) are blocked before execution. Local commands that merely mention the hostname as text (e.g. `grep -rn "integrate.api.nvidia.com" src/`) pass through |
-| No direct calls to the NIM endpoint                           | Permission deny ([settings.json](.claude/settings.json))                         | `WebFetch` to the domain is denied outright                                                                                                                                                                                                                          |
-| Workflow runs                                                 | Permission deny ([settings.json](.claude/settings.json))                         | The `Workflow` tool is denied, since it multiplies API requests                                                                                                                                                                                                      |
-| 40 RPM cap (approximate)                                      | `UserPromptSubmit` hook ([rate-limit.sh](.claude/hooks/rate-limit.sh))           | Counts user prompts per rolling 60s window (per session, state stored in `TMPDIR`). Prompt #41 is blocked with a wait time; a warning is shown to the user from prompt #35                                                                                           |
-| Batch tool calls, run subagents sequentially, back off on 429 | `CLAUDE.md` (prompt-level)                                                       | Soft guidance — not mechanically enforced                                                                                                                                                                                                                            |
+- **Provider tab** — set your NIM API key; the model list is fetched live from NIM, the connection is tested automatically, and saving probes your chosen model's throughput (tok/s) before persisting.
+- **Startup check** — with a complete saved configuration, the app verifies the configured model at launch and reports reachability and tok/s to the Logs tab.
+- **Status tab** — server status, request counters (ok/failed), a live 40 RPM gauge, cumulative token usage (input/output), and lifetime average tok/s.
+- **Integrations tab** — one-click setup for Claude Code surfaces:
+  - **Onboarding** — marks Claude Code's first-run setup complete, and shows a copyable launch command for using the `claude` CLI with the proxy.
+  - **VS Code** — configures the Claude Code extension to route through the proxy.
+  - **Desktop app** — writes the third-party inference gateway config for the Claude desktop app.
+- **Logs tab** — bounded in-memory log (newest 1 000 lines, long lines truncated) with a dropped-lines notice.
+- **Streaming** — Anthropic SSE events are replayed faithfully to Claude Code (buffered upstream, so tool calls and ordering are always correct).
 
 ## Getting Started
 
-1. Use this repository as a GitHub template (**Use this template** button), or clone it and start a new project:
+### Prerequisites
 
-   ```bash
-   git clone https://github.com/leekyuhyuk/claude-code-nim-template.git <new-project>
-   cd <new-project>
-   ```
+- The Rust toolchain (1.85+; built and tested on 1.99) — install via [rustup](https://rustup.rs)
+- An NVIDIA NIM API key — free at <https://build.nvidia.com>
 
-   If you cloned the template (rather than using the button), point the remote at your own repository before the first push:
+### Build and run
 
-   ```bash
-   git remote set-url origin https://github.com/<you>/<new-project>.git
-   ```
+```bash
+cargo run --release
+```
 
-2. Make sure the hook scripts are executable (they are by default; re-check after copying files manually):
+The proxy starts on `http://127.0.0.1:8090` and the GUI opens.
 
-   ```bash
-   chmod +x .claude/hooks/*.sh
-   ```
+### Configure the provider
 
-3. Launch Claude Code in the project directory. The rules in `CLAUDE.md` load automatically, and the hooks activate from the first session.
+1. Open the **Provider** tab and paste your NIM API key.
+2. The model list loads automatically once focus leaves the key field — pick a model.
+3. Click **Save**. The app probes the model's throughput, then persists the settings to `~/.nim-claude/config.json`.
 
-4. Build your project as usual — add your source code, build/test commands, and architecture notes to `CLAUDE.md` so future agent sessions have that context. The README files and `CONTRIBUTING.md` describe the template itself; replace them with your project's documentation.
+### Connect Claude Code
 
-## Customization
+| Surface            | How                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `claude` CLI       | Copy the launch command from the Integrations tab's onboarding card: `ANTHROPIC_BASE_URL=http://127.0.0.1:8090 ANTHROPIC_AUTH_TOKEN=nim-claude-local claude` |
+| VS Code extension  | Integrations tab → **Claude Code in VS Code** → Connect                                                                                                      |
+| Claude desktop app | Integrations tab → **Claude Code in App** → Connect (requires a build with third-party gateway support; restart the app afterwards)                          |
+| First-run setup    | Integrations tab → **Claude Code onboarding** → Mark setup complete                                                                                          |
 
-- **Different RPM limit** — edit the thresholds in `.claude/hooks/rate-limit.sh` (`-gt 40` to block, `-ge 35` to warn) and the matching note in `CLAUDE.md`.
-- **Paid tier or another provider** — the privacy warning and rate limit are free-tier specific. Delete the rules section in `CLAUDE.md` and the hooks/permissions in `.claude/` if they don't apply.
-- **Different model config** — `.claude/settings.json` currently contains only permissions and hooks; add your model/environment settings there as needed.
+> [!NOTE]
+> The proxy does not check incoming credentials — integrations install the placeholder token `nim-claude-local`, and your real NIM key never leaves nim-claude's own configuration file.
 
-## Limitations (Read Before Trusting It)
+## Configuration
 
-- **The agent session's own model traffic cannot be intercepted.** If Claude Code itself is routed through the NIM gateway, every prompt you type — including any sensitive code you paste — goes to NVIDIA. The hooks only block the agent from _making additional requests_ to the endpoint via its tools. Privacy of session content is ultimately your responsibility at the keyboard.
-- **RPM enforcement is an approximation.** The hook counts _user prompts_, not actual API requests. Subagent runs and multi-turn loops multiply real requests without increasing the counter. `CLAUDE.md` instructs the agent to run subagents sequentially and batch tool calls, but that part is prompt-level, not enforced.
-- **Bash blocking is URL-context matching, not airtight.** The hook only blocks commands where the domain appears in URL form, so local searches (e.g. `grep -rn "integrate.api.nvidia.com" src/`) are not blocked. In exchange, a command that assembles the hostname dynamically (variables, encoding) or targets it via headers without a URL (e.g. `curl -H 'Host: integrate.api.nvidia.com' ...`) can slip past. It reliably stops the realistic mistake scenario: a direct `curl https://integrate.api.nvidia.com/...` call or a `base_url` pointing at the domain.
+Settings live in `~/.nim-claude/config.json`:
 
-## Acknowledgments
+```json
+{
+  "base_url": "https://integrate.api.nvidia.com/v1",
+  "api_key": "nvapi-…",
+  "model": "meta/llama-3.3-70b-instruct",
+  "port": 8090
+}
+```
 
-This template was built with [free-claude-code](https://github.com/alishahryar1/free-claude-code) by [Alishahryar1](https://github.com/Alishahryar1), running **GLM 5.3 Flash** served through the NVIDIA NIM free tier.
+| Field      | Meaning                                | Default                       |
+| ---------- | -------------------------------------- | ----------------------------- |
+| `base_url` | NIM's OpenAI-compatible endpoint       | NIM hosted tier               |
+| `api_key`  | Your NVIDIA NIM API key                | —                             |
+| `model`    | The single model all requests route to | `meta/llama-3.3-70b-instruct` |
+| `port`     | Local proxy port                       | `8090`                        |
+
+Proxy endpoints: `POST /v1/messages`, `POST /v1/messages/count_tokens`, `GET /v1/models`, `GET /health`.
+
+## Rate limiting behavior
+
+- NIM's free tier allows **40 requests per minute**; nim-claude enforces this with a 60-second sliding window.
+- Requests past the limit **queue** until capacity frees up rather than failing — Claude Code simply waits.
+- The Status tab shows live window usage and warns near the cap.
+
+## Development
+
+```bash
+cargo test                                          # unit tests
+cargo test proxy::limiter                           # one module's tests
+cargo fmt --all                                     # format
+cargo clippy --all-targets -- -D warnings           # lint (warnings fail)
+```
+
+The project structure is intentionally small: `src/proxy/` holds the server, translation, NIM client, limiter, and shared state; `src/app.rs` is the egui GUI; `src/integrations.rs` writes client config files; `src/config.rs` and `src/logging.rs` handle persistence and the bounded log buffer. Contributions should follow the skill rules in [CLAUDE.md](CLAUDE.md).
+
+## License
+
+[MIT](LICENSE)
+
+## Acknowledgements
+
+- Architecture and integration mechanics were studied from [Free Claude Code](https://github.com/Alishahryar1/free-claude-code) (AGPL-3.0), used as design reference only — nim-claude is an independent Rust implementation.
