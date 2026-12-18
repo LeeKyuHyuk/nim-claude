@@ -1,0 +1,149 @@
+# Build nim-claude for every supported OS/arch and attach the binaries to a
+# GitHub release when a `v*` tag is pushed. Also runnable manually
+# (workflow_dispatch) for test builds.
+#
+# Targets:
+#   linux-x64 / linux-arm64    musl targets built with cargo-zigbuild → fully
+#                              static binaries that run on any distro
+#   windows-x64 / windows-arm64 MSVC targets on Windows runners
+#                              (aarch64-pc-windows-msvc relies on the ARM64
+#                              toolset shipped with the runner's VS install)
+#   macos-arm64 / macos-x64    separate per-arch binaries (x64 cross-compiles)
+#   macos-universal            arm64 + x86_64 merged with lipo
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-musl
+            binary: nim-claude
+          - name: linux-arm64
+            os: ubuntu-22.04
+            target: aarch64-unknown-linux-musl
+            binary: nim-claude
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            binary: nim-claude.exe
+          - name: windows-arm64
+            os: windows-latest
+            target: aarch64-pc-windows-msvc
+            binary: nim-claude.exe
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            binary: nim-claude
+          - name: macos-x64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            binary: nim-claude
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (${{ matrix.target }})
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Install zig + cargo-zigbuild (Linux, for musl static builds)
+        if: runner.os == 'Linux'
+        run: |
+          pip3 install ziglang==0.17.1
+          cargo install cargo-zigbuild --locked
+
+      - name: Build (Linux, musl static)
+        if: runner.os == 'Linux'
+        run: cargo zigbuild --release --target ${{ matrix.target }}
+
+      - name: Build (macOS/Windows)
+        if: runner.os != 'Linux'
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p "dist/nim-claude-${{ matrix.name }}"
+          cp "target/${{ matrix.target }}/release/${{ matrix.binary }}" \
+            "dist/nim-claude-${{ matrix.name }}/${{ matrix.binary }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nim-claude-${{ matrix.name }}
+          path: dist/nim-claude-${{ matrix.name }}/*
+
+  macos-universal:
+    name: macos-universal
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (universal targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-universal
+
+      - name: Build (arm64 + x86_64)
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+
+      - name: Merge into a universal binary
+        run: |
+          mkdir -p dist/nim-claude-macos-universal
+          lipo -create \
+            target/aarch64-apple-darwin/release/nim-claude \
+            target/x86_64-apple-darwin/release/nim-claude \
+            -output dist/nim-claude-macos-universal/nim-claude
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nim-claude-macos-universal
+          path: dist/nim-claude-macos-universal/*
+
+  release:
+    # Only attach binaries when the workflow ran for a version tag.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, macos-universal]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Attach binaries to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release
+          find artifacts -type f \( -name 'nim-claude' -o -name 'nim-claude.exe' \) \
+            -exec cp {} release/ \;
+          ls -l release
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --title "$GITHUB_REF_NAME" --generate-notes
