@@ -25,6 +25,10 @@ version = "0.13.5"
 default-features = false
 features = ["json", "stream", "rustls"]
 
+# Build-time only: embeds packaging/windows/icon.ico into the Windows exe.
+[build-dependencies.winresource]
+version = "0.1.28"
+
 # Release binaries are attached to GitHub releases: no debug symbols, and
 # a modest size win from LTO and single-codegen-unit linking.
 [profile.release]
