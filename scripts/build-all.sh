@@ -95,6 +95,8 @@ package_macos_dmg() { # package_macos_dmg <binary> <dist-dir>
   rm -rf "$appdir" "$dmg"
   mkdir -p "$appdir/Contents/MacOS"
   cp packaging/macos/Info.plist "$appdir/Contents/Info.plist"
+  mkdir -p "$appdir/Contents/Resources"
+  iconutil -c icns packaging/macos/icon.iconset -o "$appdir/Contents/Resources/AppIcon.icns"
   cp "$binary" "$appdir/Contents/MacOS/nim-claude"
   local staging
   staging="$(mktemp -d)"

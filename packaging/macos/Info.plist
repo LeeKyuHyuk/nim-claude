@@ -8,6 +8,8 @@
 	<string>io.github.leekyuhyuk.nim-claude</string>
 	<key>CFBundleName</key>
 	<string>nim-claude</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleDisplayName</key>
 	<string>nim-claude</string>
 	<key>CFBundlePackageType</key>

@@ -102,6 +102,7 @@ jobs:
           mkdir -p nim-claude.app/Contents/MacOS dmg-staging
           cp packaging/macos/Info.plist nim-claude.app/Contents/Info.plist
           cp "dist/nim-claude-${{ matrix.name }}/nim-claude" nim-claude.app/Contents/MacOS/nim-claude
+          iconutil -c icns packaging/macos/icon.iconset -o nim-claude.app/Contents/Resources/AppIcon.icns
           cp -R nim-claude.app dmg-staging/nim-claude.app
           if NIM_DMG_APP="$PWD/dmg-staging/nim-claude.app" \
             NIM_DMG_BACKGROUND="$PWD/packaging/macos/dmg-background.png" \
@@ -160,6 +161,7 @@ jobs:
           mkdir -p nim-claude.app/Contents/MacOS dmg-staging
           cp packaging/macos/Info.plist nim-claude.app/Contents/Info.plist
           cp dist/nim-claude-macos-universal/nim-claude nim-claude.app/Contents/MacOS/nim-claude
+          iconutil -c icns packaging/macos/icon.iconset -o nim-claude.app/Contents/Resources/AppIcon.icns
           cp -R nim-claude.app dmg-staging/nim-claude.app
           if NIM_DMG_APP="$PWD/dmg-staging/nim-claude.app" \
             NIM_DMG_BACKGROUND="$PWD/packaging/macos/dmg-background.png" \
